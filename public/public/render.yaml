@@ -1,6 +1,0 @@
-services:
-  - type: web
-    name: tiktok-smooth-60fps
-    env: docker
-    plan: free
-    autoDeploy: true
