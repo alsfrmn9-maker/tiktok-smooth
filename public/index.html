@@ -1,0 +1,247 @@
+<!DOCTYPE html>
+<html lang="ar" dir="rtl">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>سلاسة v2.0 — معالجة فيديو تيك توك 60fps</title>
+  <style>
+    * { box-sizing: border-box; font-family: system-ui, -apple-system, sans-serif; }
+    body {
+      margin: 0; padding: 16px; background: #0b0f14; color: #f1f5f9;
+      display: flex; justify-content: center; align-items: flex-start; min-height: 100vh;
+    }
+    .card {
+      width: 100%; max-width: 520px; background: #131a23; border: 1px solid #223041;
+      border-radius: 18px; padding: 20px; margin-top: 12px;
+    }
+    .badge {
+      display: inline-block; background: #0f3a36; color: #2dd4bf;
+      font-size: 12px; padding: 4px 10px; border-radius: 999px; margin-bottom: 10px;
+    }
+    h1 { margin: 0 0 6px; font-size: 22px; }
+    p.sub { margin: 0 0 18px; color: #94a3b8; font-size: 14px; line-height: 1.5; }
+    .drop {
+      border: 2px dashed #334155; border-radius: 14px; padding: 26px 14px;
+      text-align: center; cursor: pointer; background: #0f151d; transition: 0.2s;
+    }
+    .drop:hover { border-color: #2dd4bf; }
+    .drop input { display: none; }
+    .modes { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; margin: 16px 0; }
+    .mode {
+      border: 1px solid #2a394c; border-radius: 12px; padding: 12px;
+      background: #0f151d; cursor: pointer; text-align: right;
+    }
+    .mode.active { border-color: #2dd4bf; background: #102a2a; }
+    .mode strong { display: block; font-size: 14px; margin-bottom: 4px; }
+    .mode span { font-size: 12px; color: #94a3b8; }
+    button {
+      width: 100%; padding: 13px; border: 0; border-radius: 12px;
+      font-size: 15px; font-weight: 700; cursor: pointer;
+    }
+    .btn-primary { background: #14b8a6; color: #042f2e; }
+    .btn-primary:disabled { opacity: 0.5; cursor: not-allowed; }
+    .btn-cancel { background: #334155; color: #f8fafc; margin-top: 10px; }
+    .progress-box { display: none; margin-top: 16px; }
+    .bar { width: 100%; height: 10px; background: #1e293b; border-radius: 999px; overflow: hidden; margin: 8px 0; }
+    .fill { height: 100%; width: 0%; background: #14b8a6; transition: width 0.2s; }
+    .meta { display: flex; justify-content: space-between; font-size: 13px; color: #cbd5e1; }
+    .error {
+      display: none; background: #3b1219; border: 1px solid #7f1d1d;
+      color: #fecaca; padding: 12px; border-radius: 10px; margin-top: 14px; font-size: 14px;
+    }
+    .result { display: none; margin-top: 16px; }
+    video { width: 100%; border-radius: 12px; background: #000; margin-bottom: 10px; }
+    .download-link {
+      display: block; text-align: center; text-decoration: none;
+      background: #22c55e; color: #052e16; font-weight: 700; padding: 13px; border-radius: 12px;
+    }
+  </style>
+</head>
+<body>
+  <div class="card">
+    <span class="badge">الإصدار v2.0 • بديل Termux • حتى 1GB</span>
+    <h1>فيديو سلس جاهز لتيك توك</h1>
+    <p class="sub">ارفع مقطعك بصيغة MP4 أو MOV ليُعالج بمعدل 60 إطارًا وألوان BT.709 وجودة عالية، ثم حمّله مباشرة.</p>
+
+    <label class="drop" id="dropZone">
+      <input type="file" id="fileInput" accept="video/mp4,video/quicktime,.mp4,.mov" />
+      <div id="fileLabel">اضغط لاختيار فيديو أو اسحبه هنا<br><small style="color:#64748b">الحد الأقصى 1 جيجابايت</small></div>
+    </label>
+
+    <div class="modes">
+      <div class="mode active" data-mode="libx265">
+        <strong>جودة عالية</strong>
+        <span>libx265 (HEVC / hvc1)</span>
+      </div>
+      <div class="mode" data-mode="libx264">
+        <strong>توافق أسرع</strong>
+        <span>libx264 لجميع أجهزة أندرويد</span>
+      </div>
+    </div>
+
+    <button class="btn-primary" id="startBtn">بدء المعالجة</button>
+
+    <div class="error" id="errorBox"></div>
+
+    <div class="progress-box" id="progressBox">
+      <div class="meta">
+        <span id="statusText">جاري رفع الفيديو...</span>
+        <span id="pctText">0%</span>
+      </div>
+      <div class="bar"><div class="fill" id="barFill"></div></div>
+      <div class="meta"><span id="timerText">الوقت المنقضي: 0:00</span></div>
+      <button class="btn-cancel" id="cancelBtn">إلغاء العملية</button>
+    </div>
+
+    <div class="result" id="resultBox">
+      <video id="previewVideo" controls playsinline></video>
+      <a class="download-link" id="downloadBtn" href="#" download>تحميل الفيديو إلى الجهاز</a>
+    </div>
+  </div>
+
+  <script>
+    const fileInput = document.getElementById('fileInput');
+    const fileLabel = document.getElementById('fileLabel');
+    const startBtn = document.getElementById('startBtn');
+    const cancelBtn = document.getElementById('cancelBtn');
+    const errorBox = document.getElementById('errorBox');
+    const progressBox = document.getElementById('progressBox');
+    const statusText = document.getElementById('statusText');
+    const pctText = document.getElementById('pctText');
+    const barFill = document.getElementById('barFill');
+    const timerText = document.getElementById('timerText');
+    const resultBox = document.getElementById('resultBox');
+    const previewVideo = document.getElementById('previewVideo');
+    const downloadBtn = document.getElementById('downloadBtn');
+
+    let selectedMode = 'libx265';
+    let currentJobId = null;
+    let currentXhr = null;
+    let eventSource = null;
+    let timerInterval = null;
+    let startTime = 0;
+
+    document.querySelectorAll('.mode').forEach((el) => {
+      el.addEventListener('click', () => {
+        document.querySelectorAll('.mode').forEach((m) => m.classList.remove('active'));
+        el.classList.add('active');
+        selectedMode = el.dataset.mode;
+      });
+    });
+
+    fileInput.addEventListener('change', () => {
+      const f = fileInput.files[0];
+      if (!f) return;
+      const mb = (f.size / (1024 * 1024)).toFixed(1);
+      fileLabel.innerHTML = `<strong>${f.name}</strong><br><small style="color:#2dd4bf">${mb} ميجابايت</small>`;
+    });
+
+    function showError(msg) {
+      errorBox.textContent = msg;
+      errorBox.style.display = 'block';
+    }
+
+    function startTimer() {
+      startTime = Date.now();
+      clearInterval(timerInterval);
+      timerInterval = setInterval(() => {
+        const s = Math.floor((Date.now() - startTime) / 1000);
+        timerText.textContent = `الوقت المنقضي: ${Math.floor(s / 60)}:${String(s % 60).padStart(2, '0')}`;
+      }, 1000);
+    }
+
+    function stopTimer() { clearInterval(timerInterval); }
+
+    startBtn.addEventListener('click', () => {
+      const file = fileInput.files[0];
+      errorBox.style.display = 'none';
+      resultBox.style.display = 'none';
+
+      if (!file) return showError('اختر فيديو أولًا.');
+      if (file.size > 1024 * 1024 * 1024) return showError('حجم الفيديو يتجاوز 1 جيجابايت.');
+
+      const form = new FormData();
+      form.append('video', file);
+      form.append('mode', selectedMode);
+
+      startBtn.disabled = true;
+      progressBox.style.display = 'block';
+      statusText.textContent = 'جاري رفع الفيديو...';
+      pctText.textContent = '0%';
+      barFill.style.width = '0%';
+      startTimer();
+
+      currentXhr = new XMLHttpRequest();
+      currentXhr.open('POST', '/api/upload');
+
+      currentXhr.upload.onprogress = (e) => {
+        if (e.lengthComputable) {
+          const pct = Math.round((e.loaded / e.total) * 100);
+          pctText.textContent = `${pct}%`;
+          barFill.style.width = `${pct}%`;
+        }
+      };
+
+      currentXhr.onload = () => {
+        try {
+          const data = JSON.parse(currentXhr.responseText);
+          if (currentXhr.status !== 200) {
+            throw new Error(data.error || 'فشل رفع الفيديو.');
+          }
+          currentJobId = data.jobId;
+          statusText.textContent = 'جاري المعالجة بمعدل 60 إطارًا...';
+          pctText.textContent = '0%';
+          barFill.style.width = '0%';
+
+          eventSource = new EventSource(`/api/progress/${currentJobId}`);
+          eventSource.onmessage = (ev) => {
+            const msg = JSON.parse(ev.data);
+            if (msg.status === 'processing') {
+              pctText.textContent = `${msg.progress}%`;
+              barFill.style.width = `${msg.progress}%`;
+            } else if (msg.status === 'done') {
+              eventSource.close();
+              stopTimer();
+              progressBox.style.display = 'none';
+              startBtn.disabled = false;
+              previewVideo.src = msg.downloadUrl;
+              downloadBtn.href = msg.downloadUrl;
+              resultBox.style.display = 'block';
+            } else if (msg.status === 'error') {
+              eventSource.close();
+              stopTimer();
+              progressBox.style.display = 'none';
+              startBtn.disabled = false;
+              showError(msg.error || 'حدث خطأ أثناء المعالجة.');
+            }
+          };
+        } catch (err) {
+          stopTimer();
+          progressBox.style.display = 'none';
+          startBtn.disabled = false;
+          showError(err.message);
+        }
+      };
+
+      currentXhr.onerror = () => {
+        stopTimer();
+        progressBox.style.display = 'none';
+        startBtn.disabled = false;
+        showError('تعذر الاتصال بالسيرفر.');
+      };
+
+      currentXhr.send(form);
+    });
+
+    cancelBtn.addEventListener('click', () => {
+      if (currentXhr) currentXhr.abort();
+      if (eventSource) eventSource.close();
+      if (currentJobId) fetch(`/api/cancel/${currentJobId}`, { method: 'POST' });
+      stopTimer();
+      progressBox.style.display = 'none';
+      startBtn.disabled = false;
+      currentJobId = null;
+    });
+  </script>
+</body>
+</html>
