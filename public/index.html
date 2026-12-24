@@ -1,0 +1,260 @@
+<!DOCTYPE html>
+<html lang="ar" dir="rtl">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>TikTok Smooth — Studio</title>
+  <style>
+    :root {
+      color-scheme: dark;
+      --bg: #0b0d13;
+      --card: #141824;
+      --card-2: #1b2133;
+      --text: #f3f6ff;
+      --muted: #9aa4bf;
+      --accent: #fe2c55;
+      --accent-2: #25f4ee;
+      --border: rgba(255, 255, 255, 0.09);
+    }
+    * { box-sizing: border-box; }
+    body {
+      margin: 0;
+      min-height: 100vh;
+      background: radial-gradient(circle at top, #1b2136, var(--bg) 65%);
+      color: var(--text);
+      font-family: system-ui, -apple-system, sans-serif;
+      padding: 20px;
+    }
+    .wrap {
+      max-width: 720px;
+      margin: 0 auto;
+      display: grid;
+      gap: 16px;
+    }
+    .card {
+      background: var(--card);
+      border: 1px solid var(--border);
+      border-radius: 20px;
+      padding: 22px;
+      box-shadow: 0 20px 50px rgba(0, 0, 0, 0.4);
+    }
+    .top {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 12px;
+      flex-wrap: wrap;
+    }
+    .badge {
+      display: inline-flex;
+      align-items: center;
+      gap: 8px;
+      padding: 6px 12px;
+      border-radius: 999px;
+      background: rgba(37, 244, 238, 0.12);
+      color: var(--accent-2);
+      font-size: 13px;
+      font-weight: 600;
+    }
+    h1 { margin: 10px 0 6px; font-size: 26px; }
+    p { margin: 0; color: var(--muted); line-height: 1.6; font-size: 14px; }
+    .grid {
+      display: grid;
+      grid-template-columns: repeat(auto-fit, minmax(180px, 1fr));
+      gap: 12px;
+      margin-top: 16px;
+    }
+    label {
+      display: block;
+      font-size: 13px;
+      color: var(--muted);
+      margin-bottom: 6px;
+    }
+    select, input[type="file"] {
+      width: 100%;
+      background: var(--card-2);
+      color: var(--text);
+      border: 1px solid var(--border);
+      border-radius: 12px;
+      padding: 10px 12px;
+      font-size: 14px;
+    }
+    .btn {
+      width: 100%;
+      margin-top: 16px;
+      padding: 13px 18px;
+      border: 0;
+      border-radius: 12px;
+      background: linear-gradient(135deg, var(--accent), #ff5c7c);
+      color: #fff;
+      font-size: 15px;
+      font-weight: 700;
+      cursor: pointer;
+    }
+    .btn:disabled { opacity: 0.55; cursor: not-allowed; }
+    video {
+      width: 100%;
+      max-height: 360px;
+      border-radius: 14px;
+      background: #06070b;
+      margin-top: 14px;
+      display: none;
+    }
+    .bar {
+      width: 100%;
+      height: 10px;
+      background: var(--card-2);
+      border-radius: 999px;
+      overflow: hidden;
+      margin-top: 12px;
+    }
+    .bar > div {
+      height: 100%;
+      width: 0%;
+      background: linear-gradient(90deg, var(--accent-2), var(--accent));
+      transition: width 0.25s ease;
+    }
+    .status {
+      margin-top: 10px;
+      font-size: 13px;
+      color: var(--muted);
+      white-space: pre-wrap;
+    }
+    .download {
+      display: none;
+      margin-top: 12px;
+      text-align: center;
+      padding: 12px;
+      border-radius: 12px;
+      background: rgba(37, 244, 238, 0.14);
+      color: var(--accent-2);
+      font-weight: 700;
+      text-decoration: none;
+    }
+  </style>
+</head>
+<body>
+  <div class="wrap">
+    <section class="card">
+      <div class="top">
+        <span class="badge" id="healthBadge">جاري الفحص...</span>
+        <span style="font-size:12px;color:var(--muted);">Port 8080</span>
+      </div>
+      <h1>TikTok Smooth</h1>
+      <p>ارفع الفيديو، اختر معدل الإطارات والنعومة، ثم جرّب المعالجة مباشرة من المتصفح.</p>
+
+      <form id="smoothForm">
+        <div class="grid">
+          <div>
+            <label for="videoInput">ملف الفيديو (MP4 / MOV)</label>
+            <input id="videoInput" type="file" accept="video/*" required />
+          </div>
+          <div>
+            <label for="fpsSelect">معدل الإطارات (FPS)</label>
+            <select id="fpsSelect">
+              <option value="60" selected>60 FPS (سلس)</option>
+              <option value="120">120 FPS (فائق النعومة)</option>
+              <option value="30">30 FPS (خفيف)</option>
+            </select>
+          </div>
+          <div>
+            <label for="motionSelect">أسلوب النعومة</label>
+            <select id="motionSelect">
+              <option value="blend" selected>Blend (دمج إطارات سريع)</option>
+              <option value="mci">Motion Interpolation (أدق)</option>
+            </select>
+          </div>
+        </div>
+
+        <video id="preview" controls playsinline></video>
+
+        <button class="btn" id="submitBtn" type="submit">تنعيم الفيديو</button>
+      </form>
+
+      <div class="bar"><div id="progressFill"></div></div>
+      <div class="status" id="status">جاهز لرفع الفيديو.</div>
+      <a class="download" id="downloadLink" download="tiktok-smooth.mp4">تحميل الفيديو الجاهز</a>
+    </section>
+  </div>
+
+  <script>
+    const form = document.getElementById("smoothForm");
+    const videoInput = document.getElementById("videoInput");
+    const preview = document.getElementById("preview");
+    const fpsSelect = document.getElementById("fpsSelect");
+    const motionSelect = document.getElementById("motionSelect");
+    const submitBtn = document.getElementById("submitBtn");
+    const progressFill = document.getElementById("progressFill");
+    const statusEl = document.getElementById("status");
+    const downloadLink = document.getElementById("downloadLink");
+    const healthBadge = document.getElementById("healthBadge");
+
+    fetch("/health")
+      .then((r) => (r.ok ? r.json() : Promise.reject()))
+      .then((d) => {
+        healthBadge.textContent = d.ffmpeg ? "متصل • FFmpeg جاهز" : "متصل • بدون FFmpeg";
+      })
+      .catch(() => {
+        healthBadge.textContent = "تحقق من الخادم";
+      });
+
+    videoInput.addEventListener("change", () => {
+      const file = videoInput.files?.[0];
+      if (!file) return;
+      preview.src = URL.createObjectURL(file);
+      preview.style.display = "block";
+      downloadLink.style.display = "none";
+      statusEl.textContent = `تم اختيار: ${file.name} (${(file.size / 1024 / 1024).toFixed(2)} MB)`;
+    });
+
+    form.addEventListener("submit", async (e) => {
+      e.preventDefault();
+      const file = videoInput.files?.[0];
+      if (!file) return;
+
+      submitBtn.disabled = true;
+      downloadLink.style.display = "none";
+      progressFill.style.width = "20%";
+      statusEl.textContent = "جاري رفع الفيديو ومعالجته...";
+
+      try {
+        const res = await fetch("/api/smooth", {
+          method: "POST",
+          headers: {
+            "Content-Type": file.type || "application/octet-stream",
+            "x-filename": encodeURIComponent(file.name),
+            "x-fps": fpsSelect.value,
+            "x-motion": motionSelect.value,
+          },
+          body: file,
+        });
+
+        progressFill.style.width = "75%";
+
+        const contentType = res.headers.get("content-type") || "";
+        if (!res.ok) {
+          const errData = contentType.includes("application/json")
+            ? await res.json()
+            : { error: await res.text() };
+          throw new Error(errData.error || `خطأ ${res.status}`);
+        }
+
+        const blob = await res.blob();
+        const url = URL.createObjectURL(blob);
+        downloadLink.href = url;
+        downloadLink.download = `smooth-${fpsSelect.value}fps-${file.name.replace(/\.[^.]+$/, "")}.mp4`;
+        downloadLink.style.display = "block";
+        preview.src = url;
+        preview.style.display = "block";
+        progressFill.style.width = "100%";
+        statusEl.textContent = "تمت المعالجة بنجاح! يمكنك معاينة أو تحميل الفيديو.";
+      } catch (err) {
+        progressFill.style.width = "0%";
+        statusEl.textContent = `تعذرت المعالجة: ${err.message}`;
+      } finally {
+        submitBtn.disabled = false;
+      }
+    });
+  </script>
+</body>
+</html>
